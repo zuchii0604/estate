@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>施設プロットマップ（高速版）</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+    
+    <style>
+        body { margin: 0; padding: 0; }
+        #map { height: 100vh; width: 100%; }
+        /* 読み込み中表示 */
+        #loader {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(255,255,255,0.8); padding: 20px; border-radius: 10px; z-index: 2000;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loader">データを読み込み中...</div>
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+    
+    <script>
+        const map = L.map('map').setView([35.6895, 139.6917], 11);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        const loader = document.getElementById('loader');
+        loader.style.display = 'block';
+
+        // クラスターグループの作成
+        const markers = L.markerClusterGroup();
+
+        fetch('P29-23_13.geojson')
+            .then(response => {
+                if (!response.ok) throw new Error('ファイルが見つかりません');
+                return response.json();
+            })
+            .then(data => {
+                const geoJsonLayer = L.geoJSON(data, {
+                    onEachFeature: function (feature, layer) {
+                        const name = feature.properties.P29_004 || "名称不明";
+                        const address = feature.properties.P29_005 || "住所不明";
+                        layer.bindPopup(`<b>${name}</b><br><small>${address}</small>`);
+                    },
+                    pointToLayer: function (feature, latlng) {
+                        return L.circleMarker(latlng, {
+                            radius: 5,
+                            fillColor: "#0078d4",
+                            color: "#fff",
+                            weight: 1,
+                            fillOpacity: 0.8
+                        });
+                    }
+                });
+                
+                // 地図に直接追加せず、クラスターに追加してから地図に入れる（これが速さの秘訣）
+                markers.addLayer(geoJsonLayer);
+                map.addLayer(markers);
+                
+                loader.style.display = 'none';
+            })
+            .catch(error => {
+                loader.innerText = 'エラー: ' + error.message;
+                console.error(error);
+            });
+    </script>
+</body>
+</html>
